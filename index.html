@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InstaGen: Group-Shared Importance Sampling for Fast Video Generation</title>
+<meta name="description" content="InstaGen computes the most important attention exactly and estimates the rest from a small weighted sample shared by each group of queries. It makes video diffusion transformers faster without dense warm-up steps.">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="article">
+<meta property="og:title" content="InstaGen: Group-Shared Importance Sampling for Fast Video Generation">
+<meta property="og:description" content="Keep the most important attention exact, sample the rest, and share one sample per group of queries so it still runs as dense GPU tiles.">
+<meta property="og:image" content="https://safffrron.github.io/InstaGen/assets/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="assets/css/site.css">
+<script>
+  // Light by default; a reader's own choice of the dark theme is remembered.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('instagen-theme'); } catch (e) {}
+    document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
+  })();
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+
+<a class="skip" href="#cost">Skip to the article</a>
+
+<nav class="topbar" aria-label="Site">
+  <a class="home" href="https://safffrron.github.io/">← Kislay Aditya Oj</a>
+  <button class="theme-toggle" type="button" aria-pressed="false">Dark</button>
+</nav>
+
+<header class="masthead">
+  <h1 class="title">InstaGen</h1>
+  <p class="subtitle">Group-shared importance sampling for fast video generation</p>
+  <p class="authors">
+    <a href="https://safffrron.github.io/">Kislay Aditya Oj</a><sup>1,*</sup>,
+    <a href="https://people.eecs.berkeley.edu/~krishna/">Kumar Krishna Agrawal</a><sup>2,*</sup>,
+    <span>Sri Surya Varma Datla</span><sup>1</sup>,
+    <span>Aditya Desai</span><sup>1</sup>
+  </p>
+  <p class="affiliations"><sup>1</sup>IIT Bombay <span class="gap"></span><sup>2</sup>UC Berkeley <span class="gap"></span><sup>*</sup>Equal contribution</p>
+  <div class="lede" id="tldr">
+    <p><strong>TL;DR</strong> Sparse attention for video diffusion computes the most important blocks and drops the rest, so it needs dense warm-up steps to stay faithful. InstaGen keeps the most important keys exact and estimates the rest from a small weighted sample. Each group of similar queries shares one sample, so the work still runs as dense GPU tiles. On Wan2.1 it improves PSNR over SVG2 by 3.4&nbsp;dB (1.3B) and 2&nbsp;dB (14B) at the same attention budget, and on the 1.3B model it keeps every denoising step sparse.</p>
+  </div>
+  <p class="links">
+    <a href="https://arxiv.org/abs/2611.08610">arXiv</a>
+    <a href="https://arxiv.org/pdf/2611.08610">PDF</a>
+    <span class="is-pending" title="The code link will be added here">Code (coming soon)</span>
+    <a href="#citation">BibTeX</a>
+  </p>
+</header>
+
+<figure class="hero" data-figure="hero" aria-labelledby="hero-caption">
+  <div class="compare" data-role="compare">
+    <video class="compare-a" muted playsinline loop preload="auto" aria-label="Full attention video"></video>
+    <video class="compare-b" muted playsinline loop preload="auto" aria-label="InstaGen video"></video>
+    <span class="compare-tag is-a"></span>
+    <span class="compare-tag is-b"></span>
+    <div class="seam" role="slider" tabindex="0" aria-label="Move the comparison seam" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+      <span class="seam-grip" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+  </div>
+  <div class="hero-bar">
+    <div class="chips" role="radiogroup" aria-label="Prompt" data-role="prompts"></div>
+    <p class="hero-stats" data-role="stats" aria-live="polite"></p>
+  </div>
+  <figcaption id="hero-caption">
+    Left of the seam: full attention. Right: InstaGen, which computes 32% of the attention and keeps all 50 denoising steps sparse. Drag the seam to compare. Wan2.1-T2V-1.3B, 720p, 81 frames, same seed; PSNR is measured against the full-attention video.
+  </figcaption>
+</figure>
+
+<main class="article">
+
+<nav class="contents" aria-label="Contents">
+  <ol>
+    <li><a href="#cost">Why attention is the bottleneck</a></li>
+    <li><a href="#estimate">Keep the top, sample the rest</a></li>
+    <li><a href="#sharing">One sample per group of queries</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#warmup">No dense warm-up</a></li>
+    <li><a href="#citation">Citation</a></li>
+  </ol>
+</nav>
+
+<section id="cost">
+  <h2>Why attention is the bottleneck</h2>
+  <p>
+    A 5-second 720p clip from Wan2.1 has 81 frames. The video autoencoder turns it into 21 latent frames of 3,600 tokens each, so every self-attention call spans 75,600 tokens: about 5.7 billion query–key pairs per head. That call repeats in every layer and in each of 50 denoising steps. On one H100, the 14B model takes about 22.6 minutes for one clip.
+  </p>
+  <p>
+    Training-free sparse attention reduces this cost by computing only part of each call. SVG2<a class="cite" href="#ref-svg2">[3]</a>, for example, groups similar queries and similar keys with k-means, estimates from the group centroids how much attention each pair of groups shares, and keeps the key groups that together cover most of the attention mass (top-<i>p</i>). Everything else is dropped.
+  </p>
+  <p>
+    Dropping attention has a cost. In video models, a query's attention is often spread over many keys, so the part outside the top blocks can still carry a large share of the weight. Dropping it shifts every output in the same direction, and the error builds up across layers and steps. This is why every sparse method we compare with, from SVG<a class="cite" href="#ref-svg">[2]</a> to SVG-EAR<a class="cite" href="#ref-ear">[4]</a>, keeps its first 10–30% of the denoising steps at full attention, a dense <em>warm-up</em>.
+  </p>
+  <p>
+    The figure below shows the problem on a single query. Move the spread slider toward <em>spread out</em> and watch how much attention mass the exact keys miss.
+  </p>
+
+  <figure class="fig" id="fig-estimator" data-figure="estimator">
+    <div class="fig-controls">
+      <div class="seg" role="radiogroup" aria-label="Method" data-role="method">
+        <button type="button" role="radio" data-value="topk">Top-k only</button>
+        <button type="button" role="radio" data-value="uniform">Top-k + uniform sample</button>
+        <button type="button" role="radio" data-value="importance">Top-k + importance sample</button>
+      </div>
+      <div class="sliders">
+        <label class="slider"><span class="slider-name">Keys computed</span><input type="range" min="4" max="48" step="2" value="16" data-role="budget"><output data-role="budget-out"></output></label>
+        <label class="slider"><span class="slider-name">Attention spread</span><input type="range" min="0" max="100" step="1" value="55" data-role="spread"><output data-role="spread-out"></output></label>
+      </div>
+    </div>
+    <div class="fig-body estimator-body">
+      <div class="panel-row">
+        <p class="panel-title">One query's attention over 2,048 keys, highest score first</p>
+        <canvas class="row-canvas" data-role="row" aria-label="Attention weights of one query over 256 keys"></canvas>
+        <div class="mass" data-role="mass"></div>
+      </div>
+      <div class="panel-out">
+        <p class="panel-title">Output of the attention, 200 random draws</p>
+        <canvas class="out-canvas" data-role="out" aria-label="Estimated attention outputs around the exact output"></canvas>
+        <div class="out-legend" data-role="out-legend"></div>
+      </div>
+    </div>
+    <div class="fig-foot">
+      <p class="readout" data-role="readout" aria-live="polite"></p>
+      <button type="button" class="btn-quiet" data-role="redraw">Draw again</button>
+    </div>
+    <figcaption><span class="fig-num">Figure 1.</span> A toy example with synthetic scores: one query attending to 2,048 keys in 64 groups. All three methods compute the same number of keys. Top-k spends them all on the highest-scoring keys and drops the rest, so its output is wrong by the same amount every time. Adding a weighted sample of the rest gives outputs that scatter around the exact one instead of missing it in one direction, and sampling in proportion to the estimated scores (importance) scatters less than sampling uniformly.</figcaption>
+  </figure>
+</section>
+
+<section id="estimate">
+  <h2>Keep the top, sample the rest</h2>
+  <p>
+    Write one query's attention output as the ratio of two sums over all <i>n</i> keys, with logits <span class="m">\ell_j = q^\top k_j/\sqrt d</span>:
+  </p>
+  <div class="eq" data-tex="o \;=\; \frac{\sum_{j=1}^{n} e^{\ell_j}\, v_j}{\sum_{j=1}^{n} e^{\ell_j}}."></div>
+  <p>
+    InstaGen splits the keys in two. An <span class="key key-exact">exact set</span> <span class="m">\mathcal E</span>, the highest-scoring key groups, is computed in full. From the remaining keys it draws a <span class="key key-sampled">sample</span> <span class="m">\mathcal S</span>, in which key <i>j</i> is included with probability <span class="m">\pi_j</span>, and weights each sampled term by <span class="m">1/\pi_j</span>. This is the Horvitz–Thompson estimator<a class="cite" href="#ref-ht">[8]</a>:
+  </p>
+  <div class="eq" data-tex="\hat o \;=\; \frac{\sum_{j\in\mathcal E} e^{\ell_j} v_j \;+\; \sum_{j\in\mathcal S} e^{\ell_j} v_j / \pi_j}{\sum_{j\in\mathcal E} e^{\ell_j} \;+\; \sum_{j\in\mathcal S} e^{\ell_j}/\pi_j}."></div>
+  <p>
+    Both sums are unbiased: averaged over the random draw, each equals the exact sum. Top-k selection is the special case with no sample. Uniform sampling gives every remaining key the same probability. Importance sampling gives more probability to keys that are likely to carry more attention, using the centroid score <span class="m">s_{gc} = \exp(\bar q_g^\top \bar k_c/\sqrt d)</span> of the key's cluster <i>c</i> and the query's group <i>g</i>, capped at one:
+  </p>
+  <div class="eq" data-tex="\pi_j = \min\!\big(1,\ \lambda_g\, s_{g,c(j)}\big), \qquad \textstyle\sum_{j \notin \mathcal E} \pi_j = m_S ."></div>
+  <p>
+    Here <span class="m">m_S</span> is the sample budget. Keys whose probability reaches one are always kept, like exact keys. The rest are drawn with systematic sampling, which hits these probabilities exactly. The sample size is a direct knob: the error keeps falling as the sample grows, and at the full budget the estimate becomes exact attention.
+  </p>
+  <p>
+    The toy in Figure 1 is only a sketch. Figure 2 shows the same comparison on a real attention call from Wan2.1-T2V-1.3B, replayed through every method.
+  </p>
+
+  <figure class="fig" id="fig-error" data-figure="error-density">
+    <div class="fig-controls"><p class="fig-title">Relative error of one attention call, as each method computes more of it</p></div>
+    <div class="fig-body"><div class="chart" data-role="chart"></div></div>
+    <details class="data-table"><summary>Show the data</summary><div data-role="table"></div></details>
+    <figcaption><span class="fig-num">Figure 2.</span> One self-attention call of Wan2.1-T2V-1.3B (prompt d22-01, step 25 of 50, layer 15 of 30, all 12 heads), replayed through each method at increasing density; relative L2 error against exact attention, mean of 3 seeds. Importance sampling has the lowest error at every density: at about 24% of the attention computed, 0.013 against 0.066 for SVG2 and 0.022 for SVG-EAR.</figcaption>
+  </figure>
+</section>
+
+<section id="sharing">
+  <h2>One sample per group of queries</h2>
+  <p>
+    Sampling has a catch on GPUs. FlashAttention<a class="cite" href="#ref-fa3">[9]</a> is fast because a tile of queries reads the same block of keys together. If every query draws its own sample, as in vAttention<a class="cite" href="#ref-vattn">[7]</a> where it is applied to LLM decoding one query at a time, no two queries share keys. There are no shared tiles to compute, and 75,600 separate samples to draw per head in every call.
+  </p>
+  <p>
+    InstaGen draws one sample per query group, with probabilities computed from the group's centroid. Every query in the group uses the same sampled keys, so the group and its keys form a dense block. Exact and sampled keys then run together in one kernel, derived from FlashAttention-3, with the <span class="m">1/\pi_j</span> weights added as a logit bias.
+  </p>
+  <p>
+    Sharing adds no bias: each query still sees every remaining key with the right probability, and the weights use the probabilities the keys were drawn with. It only makes the sampling errors of queries in the same group move together. That correlation runs along the query axis and never along the key axis. Sampling whole 2D blocks of the attention matrix would also give tiles, but it keeps or drops neighbouring keys together, and the estimate gets worse.
+  </p>
+
+  <figure class="fig" id="fig-sharing" data-figure="sharing">
+    <div class="fig-controls">
+      <div class="seg" role="radiogroup" aria-label="Sampling pattern" data-role="mode">
+        <button type="button" role="radio" data-value="query">Per query</button>
+        <button type="button" role="radio" data-value="block">2D blocks</button>
+        <button type="button" role="radio" data-value="group">Per group (InstaGen)</button>
+      </div>
+      <button type="button" class="btn-quiet" data-role="gather">Gather into tiles</button>
+    </div>
+    <div class="fig-body sharing-body">
+      <canvas data-role="matrix" aria-label="Toy attention matrix showing exact, sampled and skipped key positions"></canvas>
+      <div class="legend-row" data-role="legend"></div>
+      <p class="side-note" data-role="note" aria-live="polite"></p>
+    </div>
+    <figcaption><span class="fig-num">Figure 3.</span> A toy attention matrix with queries (rows) and keys (columns) already grouped into clusters. The three patterns spend the same sample budget on the keys outside the exact blocks. Only the shared sample gathers into dense tiles, the shape a FlashAttention-style kernel computes.</figcaption>
+  </figure>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>
+    We generate 5-second 720p videos (81 frames, 50 steps) with Wan2.1-T2V-1.3B and 14B<a class="cite" href="#ref-wan">[1]</a> for 22 prompts from VBench<a class="cite" href="#ref-vbench">[10]</a>, the two with the most motion from each of its eleven prompt lists. Every method starts from the same seed, so we can measure how closely it reproduces the full-attention video, with PSNR, SSIM and LPIPS. Below, pick a prompt and compare the videos directly.
+  </p>
+
+  <figure class="fig" id="fig-gallery" data-figure="gallery">
+    <div class="fig-controls gallery-controls">
+      <div class="thumbs" role="radiogroup" aria-label="Prompt" data-role="prompts"></div>
+      <p class="gallery-prompt" data-role="prompt-text"></p>
+      <div class="gallery-tools">
+        <div class="chips" role="group" aria-label="Methods to show" data-role="methods"></div>
+        <div class="transport">
+          <button type="button" class="btn-quiet" data-role="play" aria-label="Pause">Pause</button>
+          <input type="range" min="0" max="1000" value="0" step="1" data-role="scrub" aria-label="Video position">
+          <div class="seg seg-small" role="radiogroup" aria-label="Playback speed" data-role="speed">
+            <button type="button" role="radio" data-value="0.25">¼×</button>
+            <button type="button" role="radio" data-value="0.5">½×</button>
+            <button type="button" role="radio" data-value="1">1×</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fig-body"><div class="tiles" data-role="tiles"></div></div>
+    <figcaption><span class="fig-num">Figure 4.</span> Wan2.1-T2V-1.3B, 720p, 81 frames, seed 0. All eight methods ran in one code base on one RTX A6000, and each video is compared with the full-attention video in the first tile. Select a tile to compare it with full attention side by side. Results vary from prompt to prompt; Figure 5 gives the averages over all 22 prompts.</figcaption>
+  </figure>
+
+  <p>
+    Figure 5 summarises the paper's main table. InstaGen with importance sampling and the same warm-up as SVG2 (8% exact + 8% sampled) improves PSNR over SVG2 by 1.6&nbsp;dB on the 1.3B model and 2.2&nbsp;dB on the 14B model, at lower density and higher speed. On the 14B model it beats SVG-EAR on all three fidelity metrics at nearly the same density. On the 1.3B model, InstaGen without any warm-up still beats SVG and SVG2 run with theirs.
+  </p>
+
+  <figure class="fig" id="fig-frontier" data-figure="frontier">
+    <div class="fig-controls">
+      <div class="seg" role="radiogroup" aria-label="Model" data-role="model">
+        <button type="button" role="radio" data-value="wan-1.3b">Wan2.1-1.3B</button>
+        <button type="button" role="radio" data-value="wan-14b">Wan2.1-14B</button>
+      </div>
+      <div class="seg seg-small" role="radiogroup" aria-label="Quality metric" data-role="metric">
+        <button type="button" role="radio" data-value="psnr">PSNR</button>
+        <button type="button" role="radio" data-value="ssim">SSIM</button>
+        <button type="button" role="radio" data-value="lpips">LPIPS</button>
+      </div>
+    </div>
+    <div class="fig-body"><div class="chart" data-role="chart"></div></div>
+    <details class="data-table"><summary>Show the data</summary><div data-role="table"></div></details>
+    <figcaption><span class="fig-num">Figure 5.</span> Quality against density, the share of attention computed over the whole generation, with dense warm-up steps counted as full attention. Averages over 22 prompts, from Table 1 of the paper (one H100). Filled markers run with a dense warm-up; hollow markers keep every step sparse. Hover or focus a point for SSIM, LPIPS and the end-to-end speedup.</figcaption>
+  </figure>
+
+  <p>
+    InstaGen needs two things from a base method: a grouping of queries and keys, and a score for each pair of groups. SVG2's k-means clusters are one choice, not a requirement. We plugged InstaGen into SVOO<a class="cite" href="#ref-svoo">[5]</a>, which co-clusters queries and keys with its own algorithm, and into Rectified SpaAttn<a class="cite" href="#ref-rect">[6]</a>, which uses fixed 128-token blocks and no clustering at all. It improves both, and also holds up on a different model, HunyuanVideo<a class="cite" href="#ref-hunyuan">[11]</a>.
+  </p>
+
+  <figure class="fig" id="fig-plugin" data-figure="plugin">
+    <div class="fig-controls">
+      <div class="seg" role="radiogroup" aria-label="InstaGen setting for the Wan rows" data-role="variant">
+        <button type="button" role="radio" data-value="with_warmup">With the base method's warm-up</button>
+        <button type="button" role="radio" data-value="no_warmup">No dense steps</button>
+      </div>
+    </div>
+    <div class="fig-body"><div class="chart" data-role="chart"></div></div>
+    <details class="data-table"><summary>Show the data</summary><div data-role="table"></div></details>
+    <figcaption><span class="fig-num">Figure 6.</span> PSNR of each base method (gray) and of InstaGen run on that method's own grouping (saffron), each pair in the same code base against the same dense videos. The Wan rows average 22 prompts: on Wan2.1-1.3B, SVG2 comes from the paper's Table 1 (H100) and SVOO and Rectified SpaAttn from an RTX A6000; on Wan2.1-14B, SVOO from an A100. The HunyuanVideo rows, from the team's run on a Hopper GPU, compare InstaGen with each baseline at similar density. Hover a row for the densities.</figcaption>
+  </figure>
+</section>
+
+<section id="warmup">
+  <h2>No dense warm-up</h2>
+  <p>
+    Sparse video methods keep their first steps dense because early errors steer the whole trajectory. That warm-up puts a ceiling on the speedup: if a share <i>w</i> of the steps runs with full attention, the whole generation can never be more than <span class="m">1/w</span> times faster, however fast the sparse steps are. With SVG2's 30% that ceiling is 3.3×.
+  </p>
+  <p>
+    The ceiling matters more as videos get longer, because a dense step grows almost quadratically with length: 4.6&nbsp;s at 81 frames and 187.6&nbsp;s at 561 frames on one H100. Because InstaGen estimates the attention it skips instead of dropping it, on Wan2.1-1.3B it can keep every step sparse.
+  </p>
+
+  <figure class="fig" id="fig-warmup" data-figure="warmup">
+    <div class="fig-controls">
+      <label class="slider"><span class="slider-name">Steps with full attention</span><input type="range" min="0" max="50" step="1" value="30" data-role="warm"><output data-role="warm-out"></output></label>
+    </div>
+    <div class="fig-body warmup-body">
+      <div>
+        <p class="panel-title">Speedup ceiling</p>
+        <div class="chart" data-role="ceiling"></div>
+      </div>
+      <div>
+        <p class="panel-title">Measured on longer videos</p>
+        <div class="chart" data-role="frames"></div>
+      </div>
+    </div>
+    <details class="data-table"><summary>Show the data</summary><div data-role="table"></div></details>
+    <figcaption><span class="fig-num">Figure 7.</span> Top: the end-to-end speedup <span class="m">1/(w + (1-w)/s)</span> when a share <i>w</i> of the steps stays dense and the sparse steps run <i>s</i> times faster. Bottom: denoising speedup over full attention for longer videos (Wan2.1-T2V-1.3B, 720p, one prompt, one H100), at budgets where InstaGen beats SVG2 on PSNR, SSIM and LPIPS at 81 frames. At 561 frames, full attention takes 162&nbsp;min, SVG2 82.8&nbsp;min (1.97×), and InstaGen 61.9&nbsp;min with SVG2's warm-up (2.62×) and 57.3&nbsp;min without it (2.83×).</figcaption>
+  </figure>
+</section>
+
+<section id="takeaways">
+  <h2>In short</h2>
+  <ul class="takeaways">
+    <li><strong>Estimate, don't drop.</strong> An exact set plus a weighted sample gives unbiased estimates of both attention sums, and the error falls as the sample grows.</li>
+    <li><strong>Share the sample within a group.</strong> One sample per query group turns sampling into dense tiles that a FlashAttention-style kernel can run.</li>
+    <li><strong>Plug into any grouping.</strong> Any method that groups queries and keys and scores the pairs can use it: SVG2, SVOO and Rectified SpaAttn all improve.</li>
+    <li><strong>No warm-up needed on Wan2.1-1.3B.</strong> Every step can stay sparse, which removes the speedup ceiling that dense warm-up imposes on long videos.</li>
+  </ul>
+</section>
+
+<section id="citation">
+  <h2>Citation</h2>
+  <div class="bib">
+    <button type="button" class="btn-quiet copy" data-copy="#bibtex">Copy</button>
+<pre id="bibtex">@article{oj2026instagen,
+  title   = {InstaGen: Group-Shared Importance Sampling for Fast Video Generation},
+  author  = {Oj, Kislay Aditya and Agrawal, Kumar Krishna and Datla, Sri Surya Varma and Desai, Aditya},
+  journal = {arXiv preprint arXiv:2611.08610},
+  year    = {2026}
+}</pre>
+  </div>
+</section>
+
+<section id="acknowledgements" class="placeholder-section">
+  <h2>Acknowledgements</h2>
+  <p class="placeholder">To be added.</p>
+</section>
+
+<section id="references" class="references">
+  <h2>References</h2>
+  <ol>
+    <li id="ref-wan">Wan Team. <cite>Wan: Open and Advanced Large-Scale Video Generative Models.</cite> arXiv:2503.20314, 2025.</li>
+    <li id="ref-svg">H. Xi, S. Yang, Y. Zhao, et al. <cite>Sparse VideoGen: Accelerating Video Diffusion Transformers with Spatial-Temporal Sparsity.</cite> ICML 2025.</li>
+    <li id="ref-svg2">S. Yang, H. Xi, Y. Zhao, et al. <cite>Sparse VideoGen2: Accelerate Video Generation with Sparse Attention via Semantic-Aware Permutation.</cite> NeurIPS 2025.</li>
+    <li id="ref-ear">X. Zhou, Q. Mang, S. Yang, et al. <cite>SVG-EAR: Parameter-Free Linear Compensation for Sparse Video Generation via Error-aware Routing.</cite> arXiv:2603.08982, 2026.</li>
+    <li id="ref-svoo">J. Luo, J. Chen, J. Wang, et al. <cite>Attention Sparsity is Input-Stable: Training-Free Sparse Attention for Video Generation via Offline Sparsity Profiling and Online QK Co-Clustering.</cite> arXiv:2603.18636, 2026.</li>
+    <li id="ref-rect">Liu, Li, Zhang, Chen and Gu. <cite>Rectified SpaAttn: Revisiting Attention Sparsity for Efficient Video Generation.</cite> arXiv:2511.19835, 2025.</li>
+    <li id="ref-vattn">A. Desai, K. K. Agrawal, S. Yang, et al. <cite>vAttention: Verified Sparse Attention via Sampling.</cite> ICLR 2026.</li>
+    <li id="ref-ht">D. G. Horvitz and D. J. Thompson. <cite>A Generalization of Sampling Without Replacement from a Finite Universe.</cite> Journal of the American Statistical Association, 1952.</li>
+    <li id="ref-fa3">J. Shah, G. Bikshandi, Y. Zhang, et al. <cite>FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-Precision.</cite> NeurIPS 2024.</li>
+    <li id="ref-vbench">Z. Huang, Y. He, J. Yu, et al. <cite>VBench: Comprehensive Benchmark Suite for Video Generative Models.</cite> CVPR 2024.</li>
+    <li id="ref-hunyuan">W. Kong, Q. Tian, Z. Zhang, et al. <cite>HunyuanVideo: A Systematic Framework for Large Video Generative Models.</cite> arXiv:2412.03603, 2024.</li>
+  </ol>
+</section>
+
+</main>
+
+<footer class="footer">
+  <p>InstaGen, 2026. Videos were generated with Wan2.1-T2V-1.3B from VBench prompts.</p>
+</footer>
+
+<div class="tooltip" role="tooltip" hidden></div>
+
+</body>
+</html>

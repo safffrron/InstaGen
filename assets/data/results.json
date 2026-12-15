@@ -1,0 +1,882 @@
+{
+ "table1": {
+  "setting": "Paper Table 1: Wan2.1-T2V, 720p, 81 frames, 50 steps, 22 VBench prompts, one H100. Density counts dense warm-up calls as full attention; speedup is end to end.",
+  "models": {
+   "wan-1.3b": [
+    {
+     "method": "SVG",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 23.62,
+     "ssim": 0.794,
+     "lpips": 0.214,
+     "density": 49.85,
+     "speedup": 1.47
+    },
+    {
+     "method": "SVG2",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 26.11,
+     "ssim": 0.834,
+     "lpips": 0.122,
+     "density": 48.92,
+     "speedup": 1.65
+    },
+    {
+     "method": "SVG-EAR",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 28.29,
+     "ssim": 0.91,
+     "lpips": 0.064,
+     "density": 34.87,
+     "speedup": 1.63
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "8+8",
+     "warmup": true,
+     "psnr": 27.12,
+     "ssim": 0.856,
+     "lpips": 0.093,
+     "density": 41.2,
+     "speedup": 1.76
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "16+16",
+     "warmup": false,
+     "psnr": 26.54,
+     "ssim": 0.876,
+     "lpips": 0.088,
+     "density": 32.0,
+     "speedup": 1.68
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "16+16",
+     "warmup": true,
+     "psnr": 28.98,
+     "ssim": 0.906,
+     "lpips": 0.057,
+     "density": 52.4,
+     "speedup": 1.49
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "8+8",
+     "warmup": true,
+     "psnr": 27.69,
+     "ssim": 0.869,
+     "lpips": 0.071,
+     "density": 41.2,
+     "speedup": 1.72
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "16+16",
+     "warmup": false,
+     "psnr": 27.72,
+     "ssim": 0.891,
+     "lpips": 0.061,
+     "density": 32.0,
+     "speedup": 1.63
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "16+16",
+     "warmup": true,
+     "psnr": 29.39,
+     "ssim": 0.906,
+     "lpips": 0.053,
+     "density": 52.4,
+     "speedup": 1.46
+    }
+   ],
+   "wan-14b": [
+    {
+     "method": "SVG",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 21.01,
+     "ssim": 0.742,
+     "lpips": 0.202,
+     "density": 51.11,
+     "speedup": 1.41
+    },
+    {
+     "method": "SVG2",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 22.38,
+     "ssim": 0.749,
+     "lpips": 0.167,
+     "density": 53.34,
+     "speedup": 1.53
+    },
+    {
+     "method": "SVG-EAR",
+     "sampler": null,
+     "budget": null,
+     "warmup": true,
+     "psnr": 23.55,
+     "ssim": 0.827,
+     "lpips": 0.126,
+     "density": 42.19,
+     "speedup": 1.48
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "8+8",
+     "warmup": true,
+     "psnr": 22.91,
+     "ssim": 0.771,
+     "lpips": 0.136,
+     "density": 42.67,
+     "speedup": 1.67
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "16+16",
+     "warmup": false,
+     "psnr": 19.1,
+     "ssim": 0.664,
+     "lpips": 0.237,
+     "density": 32.0,
+     "speedup": 1.63
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "uniform",
+     "budget": "16+16",
+     "warmup": true,
+     "psnr": 23.55,
+     "ssim": 0.796,
+     "lpips": 0.122,
+     "density": 53.59,
+     "speedup": 1.45
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "8+8",
+     "warmup": true,
+     "psnr": 24.61,
+     "ssim": 0.871,
+     "lpips": 0.083,
+     "density": 42.67,
+     "speedup": 1.65
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "16+16",
+     "warmup": false,
+     "psnr": 21.84,
+     "ssim": 0.811,
+     "lpips": 0.138,
+     "density": 32.0,
+     "speedup": 1.58
+    },
+    {
+     "method": "InstaGen",
+     "sampler": "importance",
+     "budget": "16+16",
+     "warmup": true,
+     "psnr": 25.5,
+     "ssim": 0.887,
+     "lpips": 0.072,
+     "density": 53.59,
+     "speedup": 1.42
+    }
+   ]
+  }
+ },
+ "error_density": {
+  "setting": "One self-attention call of Wan2.1-T2V-1.3B (prompt d22-01, step 25, layer 15, all 12 heads) replayed through each method; relative L2 error of the output against exact attention, mean of 3 seeds.",
+  "series": [
+   {
+    "key": "svg",
+    "label": "SVG",
+    "points": [
+     {
+      "density": 9.57,
+      "error": 0.310068,
+      "setting": "0.05"
+     },
+     {
+      "density": 14.62,
+      "error": 0.2349009,
+      "setting": "0.1"
+     },
+     {
+      "density": 19.55,
+      "error": 0.2027784,
+      "setting": "0.15"
+     },
+     {
+      "density": 24.34,
+      "error": 0.1700045,
+      "setting": "0.2"
+     },
+     {
+      "density": 29.26,
+      "error": 0.1487555,
+      "setting": "0.25"
+     },
+     {
+      "density": 34.02,
+      "error": 0.1314653,
+      "setting": "0.3"
+     },
+     {
+      "density": 43.8,
+      "error": 0.1069796,
+      "setting": "0.4"
+     },
+     {
+      "density": 53.26,
+      "error": 0.090074,
+      "setting": "0.5"
+     },
+     {
+      "density": 63.09,
+      "error": 0.07848367,
+      "setting": "0.6"
+     }
+    ]
+   },
+   {
+    "key": "svg2",
+    "label": "SVG2",
+    "points": [
+     {
+      "density": 10.59,
+      "error": 0.1503101,
+      "setting": "0.05"
+     },
+     {
+      "density": 14.78,
+      "error": 0.1106012,
+      "setting": "0.825"
+     },
+     {
+      "density": 19.37,
+      "error": 0.0857209,
+      "setting": "0.9"
+     },
+     {
+      "density": 24.63,
+      "error": 0.06604781,
+      "setting": "0.9375"
+     },
+     {
+      "density": 27.3,
+      "error": 0.05843321,
+      "setting": "0.95"
+     },
+     {
+      "density": 29.76,
+      "error": 0.05269016,
+      "setting": "0.9575"
+     },
+     {
+      "density": 41.39,
+      "error": 0.03791916,
+      "setting": "0.970742"
+     },
+     {
+      "density": 47.84,
+      "error": 0.03316479,
+      "setting": "0.978477"
+     },
+     {
+      "density": 64.34,
+      "error": 0.02308379,
+      "setting": "0.982461"
+     }
+    ]
+   },
+   {
+    "key": "svg-ear",
+    "label": "SVG-EAR",
+    "points": [
+     {
+      "density": 10.74,
+      "error": 0.04115134,
+      "setting": "0.05"
+     },
+     {
+      "density": 15.62,
+      "error": 0.03317091,
+      "setting": "0.85"
+     },
+     {
+      "density": 19.07,
+      "error": 0.02852143,
+      "setting": "0.9"
+     },
+     {
+      "density": 25.78,
+      "error": 0.02203896,
+      "setting": "0.9375"
+     },
+     {
+      "density": 29.58,
+      "error": 0.02014537,
+      "setting": "0.94375"
+     },
+     {
+      "density": 39.14,
+      "error": 0.0166619,
+      "setting": "0.9575"
+     },
+     {
+      "density": 48.32,
+      "error": 0.01393833,
+      "setting": "0.966758"
+     },
+     {
+      "density": 59.36,
+      "error": 0.01090866,
+      "setting": "0.9725"
+     }
+    ]
+   },
+   {
+    "key": "instagen-uniform",
+    "label": "InstaGen (uniform)",
+    "points": [
+     {
+      "density": 4.0,
+      "error": 0.1722023,
+      "setting": "2+2"
+     },
+     {
+      "density": 8.0,
+      "error": 0.09121238,
+      "setting": "4+4"
+     },
+     {
+      "density": 12.0,
+      "error": 0.05895352,
+      "setting": "6+6"
+     },
+     {
+      "density": 16.0,
+      "error": 0.0418403,
+      "setting": "8+8"
+     },
+     {
+      "density": 24.0,
+      "error": 0.02438155,
+      "setting": "12+12"
+     },
+     {
+      "density": 32.0,
+      "error": 0.01584885,
+      "setting": "16+16"
+     },
+     {
+      "density": 40.0,
+      "error": 0.01091029,
+      "setting": "20+20"
+     },
+     {
+      "density": 48.0,
+      "error": 0.007811661,
+      "setting": "24+24"
+     },
+     {
+      "density": 64.0,
+      "error": 0.004374946,
+      "setting": "32+32"
+     }
+    ]
+   },
+   {
+    "key": "instagen-importance",
+    "label": "InstaGen (importance)",
+    "points": [
+     {
+      "density": 4.0,
+      "error": 0.08055717,
+      "setting": "2+2"
+     },
+     {
+      "density": 8.0,
+      "error": 0.04488087,
+      "setting": "4+4"
+     },
+     {
+      "density": 12.0,
+      "error": 0.03014973,
+      "setting": "6+6"
+     },
+     {
+      "density": 16.0,
+      "error": 0.02189764,
+      "setting": "8+8"
+     },
+     {
+      "density": 24.0,
+      "error": 0.01296481,
+      "setting": "12+12"
+     },
+     {
+      "density": 32.0,
+      "error": 0.008463769,
+      "setting": "16+16"
+     },
+     {
+      "density": 40.0,
+      "error": 0.00571266,
+      "setting": "20+20"
+     },
+     {
+      "density": 48.0,
+      "error": 0.004062994,
+      "setting": "24+24"
+     },
+     {
+      "density": 64.0,
+      "error": 0.002402095,
+      "setting": "32+32"
+     }
+    ]
+   }
+  ]
+ },
+ "plugin": {
+  "setting": "Each pair runs the base method and InstaGen on the base method's own grouping, in the same runner with the same dense video, 22 VBench prompts. PSNR against that dense video.",
+  "pairs": [
+   {
+    "model": "Wan2.1-1.3B",
+    "base": "SVG2",
+    "source": "paper Table 1 (H100)",
+    "base_row": {
+     "psnr": 26.11,
+     "ssim": 0.834,
+     "lpips": 0.122,
+     "density": 48.92
+    },
+    "with_warmup": {
+     "psnr": 27.69,
+     "ssim": 0.869,
+     "lpips": 0.071,
+     "density": 41.2
+    },
+    "with_warmup_label": "importance 8+8, SVG2's warm-up",
+    "no_warmup": {
+     "psnr": 27.72,
+     "ssim": 0.891,
+     "lpips": 0.061,
+     "density": 32.0
+    },
+    "no_warmup_label": "importance 16+16, no warm-up"
+   },
+   {
+    "model": "Wan2.1-1.3B",
+    "base": "SVOO",
+    "source": "our runner, RTX A6000",
+    "base_row": {
+     "psnr": 28.3,
+     "ssim": 0.908,
+     "lpips": 0.081,
+     "density": 41.57
+    },
+    "with_warmup": {
+     "psnr": 30.83,
+     "ssim": 0.928,
+     "lpips": 0.047,
+     "density": 42.98
+    },
+    "with_warmup_label": "importance 8+8, SVOO's warm-up and floor",
+    "no_warmup": {
+     "psnr": 30.94,
+     "ssim": 0.935,
+     "lpips": 0.041,
+     "density": 32.0
+    },
+    "no_warmup_label": "importance 16+16, no warm-up"
+   },
+   {
+    "model": "Wan2.1-1.3B",
+    "base": "Rectified SpaAttn",
+    "source": "our runner, RTX A6000",
+    "base_row": {
+     "psnr": 22.66,
+     "ssim": 0.801,
+     "lpips": 0.187,
+     "density": 37.12
+    },
+    "with_warmup": {
+     "psnr": 27.12,
+     "ssim": 0.874,
+     "lpips": 0.087,
+     "density": 30.33
+    },
+    "with_warmup_label": "importance 8+8, Rectified's warm-up",
+    "no_warmup": {
+     "psnr": 26.99,
+     "ssim": 0.886,
+     "lpips": 0.085,
+     "density": 32.08
+    },
+    "no_warmup_label": "importance 16+16, no warm-up"
+   },
+   {
+    "model": "Wan2.1-14B",
+    "base": "SVOO",
+    "source": "our runner, A100",
+    "base_row": {
+     "psnr": 24.61,
+     "ssim": 0.863,
+     "lpips": 0.097,
+     "density": 50.33
+    },
+    "with_warmup": {
+     "psnr": 25.36,
+     "ssim": 0.875,
+     "lpips": 0.083,
+     "density": 44.54
+    },
+    "with_warmup_label": "importance 8+8, SVOO's warm-up and floor",
+    "no_warmup": {
+     "psnr": 23.76,
+     "ssim": 0.845,
+     "lpips": 0.103,
+     "density": 32.0
+    },
+    "no_warmup_label": "importance 16+16, no warm-up"
+   },
+   {
+    "model": "HunyuanVideo",
+    "base": "SVG-EAR",
+    "source": "team run, Hopper GPU",
+    "base_row": {
+     "psnr": 34.75,
+     "ssim": 0.965,
+     "lpips": 0.03,
+     "density": 40.1
+    },
+    "with_warmup": {
+     "psnr": 38.29,
+     "ssim": 0.983,
+     "lpips": 0.013,
+     "density": 41.2
+    },
+    "with_warmup_label": "InstaGen 12+12, SVG-EAR's warm-up",
+    "no_warmup": null,
+    "no_warmup_label": null
+   },
+   {
+    "model": "HunyuanVideo",
+    "base": "SVOO",
+    "source": "team run, Hopper GPU",
+    "base_row": {
+     "psnr": 26.82,
+     "ssim": 0.886,
+     "lpips": 0.101,
+     "density": 33.6
+    },
+    "with_warmup": {
+     "psnr": 35.42,
+     "ssim": 0.973,
+     "lpips": 0.024,
+     "density": 40.8
+    },
+    "with_warmup_label": "InstaGen + SVOO 13+13, SVOO's warm-up and floor",
+    "no_warmup": null,
+    "no_warmup_label": null
+   },
+   {
+    "model": "HunyuanVideo",
+    "base": "Rectified SpaAttn",
+    "source": "team run, Hopper GPU",
+    "base_row": {
+     "psnr": 17.91,
+     "ssim": 0.653,
+     "lpips": 0.372,
+     "density": 20.5
+    },
+    "with_warmup": {
+     "psnr": 27.96,
+     "ssim": 0.906,
+     "lpips": 0.086,
+     "density": 20.0
+    },
+    "with_warmup_label": "InstaGen 10+10",
+    "no_warmup": null,
+    "no_warmup_label": null
+   }
+  ],
+  "hunyuan_no_warmup": [
+   {
+    "label": "InstaGen 16+16, no warm-up",
+    "psnr": 30.85,
+    "lpips": 0.061,
+    "ssim": 0.926,
+    "density": 32.0
+   },
+   {
+    "label": "InstaGen + SVOO 16+16, no warm-up",
+    "psnr": 29.53,
+    "lpips": 0.069,
+    "ssim": 0.915,
+    "density": 32.0
+   }
+  ]
+ },
+ "frames": {
+  "setting": "Wan2.1-T2V-1.3B, 720p, 50 steps, prompt svg2_ex1, one H100 SXM; denoising time without VAE decoding. Budgets chosen so InstaGen beats SVG2 (p=0.9) on PSNR, SSIM and LPIPS at 81 frames.",
+  "quality_81": {
+   "svg2": {
+    "psnr": 29.63,
+    "ssim": 0.919,
+    "lpips": 0.115,
+    "density": 44.8
+   },
+   "instagen_warm": {
+    "psnr": 31.48,
+    "ssim": 0.944,
+    "lpips": 0.062,
+    "density": 35.6
+   },
+   "instagen_nowarm": {
+    "psnr": 33.52,
+    "ssim": 0.972,
+    "lpips": 0.022,
+    "density": 28.0
+   }
+  },
+  "series": [
+   {
+    "key": "dense",
+    "label": "Full attention",
+    "points": [
+     {
+      "frames": 81,
+      "seconds": 274.8,
+      "dense_seconds": 274.8,
+      "speedup": 1.0
+     },
+     {
+      "frames": 161,
+      "seconds": 882.0,
+      "dense_seconds": 882.0,
+      "speedup": 1.0
+     },
+     {
+      "frames": 241,
+      "seconds": 1836.6,
+      "dense_seconds": 1836.6,
+      "speedup": 1.0
+     },
+     {
+      "frames": 321,
+      "seconds": 3230.0,
+      "dense_seconds": 3230.0,
+      "speedup": 1.0
+     },
+     {
+      "frames": 401,
+      "seconds": 4938.2,
+      "dense_seconds": 4938.2,
+      "speedup": 1.0
+     },
+     {
+      "frames": 481,
+      "seconds": 7105.2,
+      "dense_seconds": 7105.2,
+      "speedup": 1.0
+     },
+     {
+      "frames": 561,
+      "seconds": 9714.1,
+      "dense_seconds": 9714.1,
+      "speedup": 1.0
+     }
+    ]
+   },
+   {
+    "key": "svg2",
+    "label": "SVG2 (p = 0.9, 30% dense steps)",
+    "points": [
+     {
+      "frames": 81,
+      "seconds": 165.0,
+      "dense_seconds": 277.9,
+      "speedup": 1.684
+     },
+     {
+      "frames": 161,
+      "seconds": 469.7,
+      "dense_seconds": 893.3,
+      "speedup": 1.902
+     },
+     {
+      "frames": 241,
+      "seconds": 950.4,
+      "dense_seconds": 1858.9,
+      "speedup": 1.956
+     },
+     {
+      "frames": 321,
+      "seconds": 1637.1,
+      "dense_seconds": 3261.6,
+      "speedup": 1.992
+     },
+     {
+      "frames": 401,
+      "seconds": 2526.3,
+      "dense_seconds": 4988.9,
+      "speedup": 1.975
+     },
+     {
+      "frames": 481,
+      "seconds": 3659.9,
+      "dense_seconds": 7162.2,
+      "speedup": 1.957
+     },
+     {
+      "frames": 561,
+      "seconds": 4970.8,
+      "dense_seconds": 9775.4,
+      "speedup": 1.967
+     }
+    ]
+   },
+   {
+    "key": "instagen_warm",
+    "label": "InstaGen 4+4, 30% dense steps",
+    "points": [
+     {
+      "frames": 81,
+      "seconds": 153.2,
+      "dense_seconds": 274.8,
+      "speedup": 1.794
+     },
+     {
+      "frames": 161,
+      "seconds": 405.2,
+      "dense_seconds": 882.0,
+      "speedup": 2.177
+     },
+     {
+      "frames": 241,
+      "seconds": 779.5,
+      "dense_seconds": 1836.6,
+      "speedup": 2.356
+     },
+     {
+      "frames": 321,
+      "seconds": 1293.2,
+      "dense_seconds": 3230.0,
+      "speedup": 2.498
+     },
+     {
+      "frames": 401,
+      "seconds": 1949.5,
+      "dense_seconds": 4938.2,
+      "speedup": 2.533
+     },
+     {
+      "frames": 481,
+      "seconds": 2756.4,
+      "dense_seconds": 7105.2,
+      "speedup": 2.578
+     },
+     {
+      "frames": 561,
+      "seconds": 3714.6,
+      "dense_seconds": 9714.1,
+      "speedup": 2.615
+     }
+    ]
+   },
+   {
+    "key": "instagen_nowarm",
+    "label": "InstaGen 14+14, no dense steps",
+    "points": [
+     {
+      "frames": 81,
+      "seconds": 164.2,
+      "dense_seconds": 274.8,
+      "speedup": 1.674
+     },
+     {
+      "frames": 161,
+      "seconds": 416.3,
+      "dense_seconds": 882.0,
+      "speedup": 2.119
+     },
+     {
+      "frames": 241,
+      "seconds": 778.0,
+      "dense_seconds": 1836.6,
+      "speedup": 2.361
+     },
+     {
+      "frames": 321,
+      "seconds": 1253.5,
+      "dense_seconds": 3230.0,
+      "speedup": 2.577
+     },
+     {
+      "frames": 401,
+      "seconds": 1848.9,
+      "dense_seconds": 4938.2,
+      "speedup": 2.671
+     },
+     {
+      "frames": 481,
+      "seconds": 2580.3,
+      "dense_seconds": 7105.2,
+      "speedup": 2.754
+     },
+     {
+      "frames": 561,
+      "seconds": 3438.5,
+      "dense_seconds": 9714.1,
+      "speedup": 2.825
+     }
+    ]
+   }
+  ]
+ },
+ "hundred_prompts": {
+  "instagen": {
+   "psnr": 29.05,
+   "density": 32.0
+  },
+  "svg_ear": {
+   "psnr": 28.41,
+   "density": 35.4
+  },
+  "wins": {
+   "psnr": 61,
+   "ssim": 65,
+   "lpips": 73,
+   "of": 100
+  },
+  "vbench_quality": {
+   "instagen": 80.92,
+   "dense": 80.88
+  }
+ }
+}
